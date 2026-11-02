@@ -3,11 +3,12 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import { PerspectiveCamera, useProgress, Html } from '@react-three/drei';
 import * as FramerMotion from 'motion/react';
-import { Camera, Loader2, ArrowLeft, RotateCcw, Share2, Globe, Lock, X } from 'lucide-react';
+import { Camera, Loader2, ArrowLeft, RotateCcw, Share2, Globe, Lock, X, HardDrive } from 'lucide-react';
 
 import { useHandTracking } from '../hooks/useHandTracking';
 import { MemorySphere } from '../components/MemorySphere';
 import { photoService, albumService, type Photo, type Album } from '../services/supabase';
+import { localSphereService } from '../services/localStorage';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useTheme } from '../hooks/useTheme';
 
@@ -57,6 +58,8 @@ export default function SphereViewer() {
   const [invertControls, setInvertControls] = useState(true);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
+  const isLocal = album?.storage_type === 'local' || localSphereService.isLocalId(albumId);
+
   useEffect(() => {
     try {
       const canvas = document.createElement('canvas');
@@ -76,6 +79,25 @@ export default function SphereViewer() {
     async function load() {
       if (!albumId) return;
       setPhotosLoading(true);
+
+      // 1. Check if Local IndexedDB Album
+      if (localSphereService.isLocalId(albumId)) {
+        try {
+          const [localPhotos, localAlbum] = await Promise.all([
+            localSphereService.getPhotos(albumId),
+            localSphereService.getAlbum(albumId),
+          ]);
+          setPhotos(localPhotos);
+          setAlbum(localAlbum);
+        } catch (err) {
+          console.error('Failed to load local sphere:', err);
+        } finally {
+          setPhotosLoading(false);
+        }
+        return;
+      }
+
+      // 2. Otherwise load from Supabase Cloud
       try {
         const [photoData, albumData] = await Promise.all([
           photoService.fetchPhotos(albumId),
@@ -107,7 +129,7 @@ export default function SphereViewer() {
   })), [photos]);
 
   const togglePublic = async () => {
-    if (!album) return;
+    if (!album || isLocal) return;
     try {
       await albumService.updateAlbum(album.id, { is_public: !album.is_public });
       setAlbum({ ...album, is_public: !album.is_public });
@@ -144,8 +166,15 @@ export default function SphereViewer() {
         >
           <ArrowLeft size={14} /> <span className="hidden sm:inline">Vault</span>
         </button>
-        <div className="text-xl sm:text-2xl font-black tracking-[0.2em] uppercase leading-tight text-art-text/80 hidden lg:block max-w-[200px] truncate">
-          {album?.name || 'Spatial memories'}
+        <div className="flex items-center gap-2">
+          <div className="text-xl sm:text-2xl font-black tracking-[0.2em] uppercase leading-tight text-art-text/80 hidden lg:block max-w-[200px] truncate">
+            {album?.name || 'Spatial memories'}
+          </div>
+          {isLocal && (
+            <span className="hidden lg:inline-flex items-center gap-1 text-[9px] uppercase px-2 py-0.5 rounded-full font-black bg-art-accent/10 text-art-accent border border-art-accent/20">
+              <HardDrive size={10} /> Local
+            </span>
+          )}
         </div>
       </div>
 
@@ -156,8 +185,8 @@ export default function SphereViewer() {
             onClick={() => setIsShareModalOpen(true)}
             className="flex items-center gap-3 px-6 py-3 warm-glass rounded-full shadow-sm text-[12px] uppercase tracking-widest font-black text-art-text-dim hover:text-art-accent transition-all"
           >
-            <Share2 size={12} />
-            <span className="hidden sm:inline">Share Sphere</span>
+            {isLocal ? <HardDrive size={12} /> : <Share2 size={12} />}
+            <span className="hidden sm:inline">{isLocal ? 'Storage Info' : 'Share Sphere'}</span>
           </button>
         </div>
         
@@ -176,53 +205,79 @@ export default function SphereViewer() {
         )}
       </div>
 
-      {/* Share Modal */}
+      {/* Share / Storage Info Modal */}
       <AnimatePresence>
         {isShareModalOpen && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-art-text/10 backdrop-blur-md flex items-center justify-center p-6"
+            className="absolute inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-6"
+            onClick={() => setIsShareModalOpen(false)}
           >
             <motion.div 
               initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
+              onClick={(e) => e.stopPropagation()}
               className="bg-art-bg border border-art-line p-8 sm:p-12 rounded-[3rem] max-w-md w-full shadow-2xl"
             >
-              <div className="flex justify-between items-start mb-10">
+              <div className="flex justify-between items-start mb-8">
                 <div>
-                  <h3 className="text-2xl font-black uppercase tracking-widest text-art-text">Share Vault</h3>
-                  <p className="text-art-text-dim text-[11px] uppercase tracking-[0.2em] mt-2 font-bold opacity-60">Manage Access Privileges</p>
+                  <h3 className="text-2xl font-black uppercase tracking-widest text-art-text">
+                    {isLocal ? 'Local Storage' : 'Share Vault'}
+                  </h3>
+                  <p className="text-art-text-dim text-[11px] uppercase tracking-[0.2em] mt-2 font-bold opacity-60">
+                    {isLocal ? 'Device Storage Info' : 'Manage Access Privileges'}
+                  </p>
                 </div>
-                <button onClick={() => setIsShareModalOpen(false)} className="p-3 hover:bg-black/5 rounded-full transition-all"><X size={20} className="text-art-text-dim" /></button>
+                <button onClick={() => setIsShareModalOpen(false)} className="p-3 hover:bg-white/10 rounded-full transition-all">
+                  <X size={20} className="text-art-text-dim" />
+                </button>
               </div>
 
-              <div className="space-y-6">
-                <div className="flex items-center justify-between p-6 bg-white/50 rounded-[2rem] border border-art-line shadow-sm">
-                  <div className="flex items-center gap-4">
-                    <div className={`p-3 rounded-2xl ${album?.is_public ? 'bg-art-accent/10 text-art-accent' : 'bg-gray-100 text-gray-400'}`}>
-                      {album?.is_public ? <Globe size={20} /> : <Lock size={20} />}
-                    </div>
-                    <div>
-                      <p className="text-xs font-black uppercase tracking-wider">{album?.is_public ? 'Public' : 'Private'}</p>
-                      <p className="text-[11px] text-art-text-dim font-bold mt-1">{album?.is_public ? 'Linked Access' : 'Owner Only'}</p>
-                    </div>
+              {isLocal ? (
+                <div className="space-y-6 text-center">
+                  <div className="p-5 bg-art-accent/10 border border-art-accent/20 rounded-3xl inline-block text-art-accent">
+                    <HardDrive size={36} className="mx-auto" />
                   </div>
-                  <button 
-                    onClick={togglePublic}
-                    className={`px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${album?.is_public ? 'bg-red-50 text-red-500 hover:bg-red-500 hover:text-white' : 'bg-art-accent/10 text-art-accent hover:bg-art-accent hover:text-white'}`}
-                  >
-                    {album?.is_public ? 'Disable' : 'Enable'}
-                  </button>
+                  <div>
+                    <h4 className="text-sm font-black uppercase tracking-wider text-art-text">100% Private Offline Sphere</h4>
+                    <p className="text-[12px] text-art-text-dim mt-2 leading-relaxed">
+                      This sphere is saved securely in your browser's IndexedDB. No external servers or Google Drive accounts are involved.
+                    </p>
+                  </div>
+                  <div className="p-4 warm-glass rounded-2xl border border-art-line text-[11px] text-art-text-dim text-left">
+                    <span className="font-bold text-art-text block mb-1">To share online:</span>
+                    Create a Google Drive or Cloud sphere from your Vault dashboard.
+                  </div>
                 </div>
+              ) : (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between p-6 bg-white/50 rounded-[2rem] border border-art-line shadow-sm">
+                    <div className="flex items-center gap-4">
+                      <div className={`p-3 rounded-2xl ${album?.is_public ? 'bg-art-accent/10 text-art-accent' : 'bg-gray-100 text-gray-400'}`}>
+                        {album?.is_public ? <Globe size={20} /> : <Lock size={20} />}
+                      </div>
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-wider">{album?.is_public ? 'Public' : 'Private'}</p>
+                        <p className="text-[11px] text-art-text-dim font-bold mt-1">{album?.is_public ? 'Linked Access' : 'Owner Only'}</p>
+                      </div>
+                    </div>
+                    <button 
+                      onClick={togglePublic}
+                      className={`px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${album?.is_public ? 'bg-red-50 text-red-500 hover:bg-red-500 hover:text-white' : 'bg-art-accent/10 text-art-accent hover:bg-art-accent hover:text-white'}`}
+                    >
+                      {album?.is_public ? 'Disable' : 'Enable'}
+                    </button>
+                  </div>
 
-                {album?.is_public && (
-                  <button 
-                    onClick={copyShareLink}
-                    className="w-full py-5 bg-art-text text-art-bg font-black uppercase tracking-[0.2em] text-[12px] rounded-2xl hover:bg-art-accent hover:text-white transition-all shadow-xl shadow-art-text/10 flex items-center justify-center gap-3"
-                  >
-                    <Share2 size={14} /> Copy Public URI
-                  </button>
-                )}
-              </div>
+                  {album?.is_public && (
+                    <button 
+                      onClick={copyShareLink}
+                      className="w-full py-5 bg-art-text text-art-bg font-black uppercase tracking-[0.2em] text-[12px] rounded-2xl hover:bg-art-accent hover:text-white transition-all shadow-xl shadow-art-text/10 flex items-center justify-center gap-3"
+                    >
+                      <Share2 size={14} /> Copy Public URI
+                    </button>
+                  )}
+                </div>
+              )}
             </motion.div>
           </motion.div>
         )}
@@ -238,60 +293,59 @@ export default function SphereViewer() {
               className="w-full sm:w-32 accent-art-accent cursor-pointer h-1 bg-art-text/5 rounded-full appearance-none" 
             />
           </div>
-          
-          <div className="hidden sm:block w-[1px] h-8 bg-art-line"></div>
 
-          <div className="flex items-center gap-6 w-full sm:w-auto justify-center">
+          <div className="w-px h-6 bg-art-line hidden sm:block"></div>
+
+          <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-start">
+            <span className="text-[11px] uppercase tracking-[0.3em] text-art-text-dim font-black">Mode</span>
             <button 
-              onClick={() => setInvertControls(!invertControls)} 
-              className="flex items-center gap-2 text-[12px] uppercase tracking-[0.2em] text-art-text-dim hover:text-art-accent transition-all font-black"
+              onClick={() => setInvertControls(!invertControls)}
+              className="px-4 py-1.5 rounded-full border border-art-line text-[10px] font-black uppercase tracking-wider text-art-text hover:text-art-accent hover:border-art-accent transition-all"
             >
-              Mode: <span className="text-art-text">{invertControls ? 'Look' : 'Drag'}</span>
+              {invertControls ? 'Look' : 'Drag'}
+            </button>
+          </div>
+
+          <div className="w-px h-6 bg-art-line hidden sm:block"></div>
+
+          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end flex-1">
+            <button 
+              onClick={() => setDebugHands(!debugHands)} 
+              className={`p-2 sm:p-2.5 rounded-full border border-art-line transition-all ${debugHands ? 'bg-art-accent text-white border-transparent' : 'text-art-text-dim hover:text-art-text'}`}
+              title="Toggle Vision Mesh"
+            >
+              <RotateCcw size={16} />
             </button>
 
-            {!isCameraDenied && (
-              <>
-                <div className="w-[1px] h-4 bg-art-line sm:hidden"></div>
-                {cameraStarted ? (
-                  <button onClick={() => setCameraStarted(false)} className="flex items-center gap-2 text-[12px] uppercase tracking-[0.2em] text-red-400 hover:text-red-600 transition-all font-black">
-                    <Camera size={14} /> Stop
-                  </button>
-                ) : (
-                  <button onClick={requestCamera} className="flex items-center gap-2 text-[12px] uppercase tracking-[0.2em] text-art-accent hover:text-art-accent/80 transition-all font-black">
-                    <Camera size={14} /> Init
-                  </button>
-                )}
-              </>
-            )}
+            <button 
+              onClick={cameraStarted ? () => setCameraStarted(false) : requestCamera} 
+              className={`flex-1 sm:flex-initial px-6 py-2.5 rounded-full text-[11px] uppercase tracking-widest transition-all font-black flex items-center justify-center gap-2 ${cameraStarted ? 'bg-red-50 text-red-500 hover:bg-red-500 hover:text-white border border-red-200' : 'bg-art-text text-art-bg hover:bg-art-accent hover:text-white'}`}
+            >
+              <Camera size={14} />
+              <span>{cameraStarted ? 'Disconnect' : 'Connect Vision'}</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="absolute bottom-6 right-6 sm:bottom-10 sm:right-10 z-10 flex flex-col items-end gap-4">
-        <button onClick={() => setDebugHands(!debugHands)} className="text-[11px] uppercase tracking-[0.3em] text-art-text-dim/40 hover:text-art-text transition-all font-black">
-          {debugHands ? 'Hide Feed' : 'Diagnostics'}
-        </button>
-        <div className={`w-48 sm:w-64 aspect-video bg-white/50 backdrop-blur-3xl rounded-3xl border border-white shadow-2xl overflow-hidden transition-all duration-700 origin-bottom-right ${debugHands ? 'scale-100 opacity-100' : 'scale-50 opacity-0 pointer-events-none'}`}>
-          <video ref={videoRef} className="w-full h-full object-cover scale-x-[-1] opacity-60" autoPlay muted playsInline />
-          <div className="absolute inset-0 shadow-[inset_0_0_40px_rgba(255,255,255,0.8)] pointer-events-none"></div>
-        </div>
+      <div className={`fixed bottom-28 left-6 z-20 transition-all duration-300 pointer-events-none ${debugHands ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
+        <video ref={videoRef} className="w-48 h-36 object-cover rounded-3xl border border-art-line shadow-2xl scale-x-[-1]" playsInline muted />
       </div>
 
-      <AnimatePresence>
-        {!webglSupported && (
-          <div className="absolute inset-0 z-50 bg-art-bg flex items-center justify-center p-12 text-center">
-            <h3 className="text-2xl font-black uppercase tracking-[0.2em] text-red-500">System Error: WebGL</h3>
+      {!webglSupported && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-art-bg/95 p-8 text-center">
+          <div className="max-w-md space-y-4">
+            <h2 className="text-2xl font-black uppercase tracking-widest text-red-500">Hardware Blocked</h2>
+            <p className="text-sm text-art-text-dim">WebGL2 context initialization failed. Please enable hardware acceleration in your browser settings.</p>
           </div>
-        )}
-        {isCameraDenied && cameraStarted && (
-          <div className="absolute inset-0 z-50 bg-white/80 backdrop-blur-xl flex items-center justify-center p-12 text-center">
-            <div className="max-w-xs warm-glass p-10 rounded-[3rem] shadow-xl">
-              <h3 className="text-xl font-black uppercase tracking-[0.2em] text-art-text">Access Required</h3>
-              <p className="text-[12px] text-art-text-dim mt-4 uppercase tracking-widest font-bold leading-loose">Allow camera permissions to enable spatial navigation protocols.</p>
-            </div>
-          </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
+
+      {photosLoading && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-art-bg/80 backdrop-blur-md">
+          <Loader2 className="w-12 h-12 animate-spin text-art-accent" />
+        </div>
+      )}
     </div>
   );
 }

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { albumService } from '../services/supabase';
-import { Loader2, Lock, Mail } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+import { Loader2, Lock, Mail, HardDrive } from 'lucide-react';
 import * as FramerMotion from 'motion/react';
 const { motion } = FramerMotion;
 
@@ -14,6 +15,7 @@ export default function Auth() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { loginAsGuest } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteCode = searchParams.get('invite');
@@ -80,6 +82,11 @@ export default function Auth() {
     }
   };
 
+  const handleGuestLogin = () => {
+    loginAsGuest();
+    navigate('/dashboard');
+  };
+
   return (
     <div className="min-h-screen bg-art-bg text-art-text flex items-center justify-center font-sans relative overflow-y-auto p-6 sm:p-10">
       <SpatialBackground />
@@ -144,7 +151,7 @@ export default function Auth() {
           </button>
         </form>
 
-        <div className="mt-8 text-center">
+        <div className="mt-6 text-center">
           <button 
             onClick={() => setIsLogin(!isLogin)}
             className="text-[11px] text-art-text-dim hover:text-art-accent uppercase tracking-widest transition-colors font-black"
@@ -152,6 +159,28 @@ export default function Auth() {
             {isLogin ? 'Request New Clearance' : 'Existing Agent?'}
           </button>
         </div>
+
+        {/* Browser Local Storage Option */}
+        <div className="relative my-8 text-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-art-line"></div>
+          </div>
+          <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
+            <span className="bg-art-bg px-4 text-art-text-dim font-black">or private offline mode</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleGuestLogin}
+          className="w-full py-4 border border-art-line hover:border-art-accent/50 warm-glass text-[11px] font-black uppercase tracking-[0.2em] text-art-text hover:text-art-accent transition-all rounded-2xl flex items-center justify-center gap-2.5 group shadow-sm"
+        >
+          <HardDrive size={15} className="text-art-accent group-hover:scale-110 transition-transform" />
+          Use Browser Local Storage
+        </button>
+        <p className="text-[10px] text-art-text-dim text-center mt-2.5 opacity-70 font-bold tracking-wider uppercase">
+          100% private. No account or Google Drive needed.
+        </p>
       </motion.div>
     </div>
   );

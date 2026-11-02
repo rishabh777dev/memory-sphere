@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { X, Upload, Trash2, ArrowRight, Loader2, Share2, Image as ImageIcon, Copy, Check, AlertCircle } from 'lucide-react';
+import { X, Upload, Trash2, ArrowRight, Loader2, Share2, Image as ImageIcon, Copy, Check, AlertCircle, HardDrive, Cloud } from 'lucide-react';
 import * as FramerMotion from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { photoService, albumService, type Photo, type Album } from '../services/supabase';
+import { localSphereService } from '../services/localStorage';
 import { googleDriveService } from '../services/googleDrive';
 import { QRCodeCanvas } from 'qrcode.react';
 
@@ -24,15 +25,26 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
 
+  const isLocal = album?.storage_type === 'local' || localSphereService.isLocalId(albumId);
+
   useEffect(() => {
     const init = async () => {
       try {
-        const [photoData, albumData] = await Promise.all([
-          photoService.fetchPhotos(albumId),
-          albumService.fetchAlbum(albumId)
-        ]);
-        setPhotos(photoData);
-        setAlbum(albumData);
+        if (localSphereService.isLocalId(albumId)) {
+          const [localPhotos, localAlbum] = await Promise.all([
+            localSphereService.getPhotos(albumId),
+            localSphereService.getAlbum(albumId),
+          ]);
+          setPhotos(localPhotos);
+          setAlbum(localAlbum);
+        } else {
+          const [photoData, albumData] = await Promise.all([
+            photoService.fetchPhotos(albumId),
+            albumService.fetchAlbum(albumId),
+          ]);
+          setPhotos(photoData);
+          setAlbum(albumData);
+        }
       } catch (err) {
         console.error('Failed to initialize manager:', err);
       } finally {
@@ -44,16 +56,10 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
-    
-    if (!driveToken || !album?.drive_folder_id) {
-      alert("Error: Missing Google Drive connection or folder ID. Please ensure your drive is connected on the dashboard.");
-      return;
-    }
 
     const files = Array.from(e.target.files);
-
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    const MAX_SIZE_MB = 20; // Increased limit since we are using Drive
+    const MAX_SIZE_MB = 25;
     const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 
     const validFiles = files.filter(file => {
@@ -66,11 +72,22 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
     setUploading(true);
 
     try {
-      // 1. Upload to Google Drive directly
+      // 1. If Local Storage Sphere -> Save to IndexedDB
+      if (isLocal) {
+        const uploadPromises = validFiles.map(file => localSphereService.savePhoto(albumId, file));
+        const newPhotos = await Promise.all(uploadPromises);
+        setPhotos(prev => [...newPhotos, ...prev]);
+        return;
+      }
+
+      // 2. If Google Drive Sphere -> Upload to Google Drive and sync metadata
+      if (!driveToken || !album?.drive_folder_id) {
+        alert("Error: Missing Google Drive connection or folder ID. Please ensure your drive is connected on the dashboard.");
+        return;
+      }
+
       const uploadPromises = validFiles.map(async (file) => {
         const driveData = await googleDriveService.uploadFile(driveToken, album.drive_folder_id!, file);
-        
-        // 2. Save the metadata and Drive webContentLink to Supabase
         const dbRecord = await photoService.saveDriveMetadata(albumId, driveData.webContentLink, file.name);
         return dbRecord;
       });
@@ -79,25 +96,39 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
       setPhotos(prev => [...newPhotos, ...prev]);
     } catch (err) {
       console.error("Upload failed", err);
-      alert("Failed to upload to Google Drive. Ensure you have granted file permissions.");
+      alert(isLocal ? "Failed to save to local browser storage." : "Failed to upload to Google Drive. Ensure you have granted file permissions.");
     } finally {
       setUploading(false);
     }
   };
 
-  const deletePhoto = async (photoId: string, url: string) => {
+  const deletePhoto = async (photoId: string) => {
     try {
-      // Note: Full Drive deletion requires a different API call. 
-      // For now, we just remove it from the visual gallery (Supabase DB).
-      await photoService.deletePhotoRecord(photoId);
+      if (isLocal) {
+        await localSphereService.deletePhoto(photoId);
+      } else {
+        await photoService.deletePhotoRecord(photoId);
+      }
       setPhotos(prev => prev.filter(p => p.id !== photoId));
     } catch (err) {
       console.error("Failed to remove photo from gallery", err);
     }
   };
 
+  const updateMetadata = async (photoId: string, updates: { title?: string; description?: string }) => {
+    try {
+      if (isLocal) {
+        await localSphereService.updatePhotoMetadata(photoId, updates);
+      } else {
+        await photoService.updatePhotoMetadata(photoId, updates);
+      }
+    } catch (err) {
+      console.error('Failed to update metadata', err);
+    }
+  };
+
   const toggleGuestUploads = async () => {
-    if (!album) return;
+    if (!album || isLocal) return;
     const nextValue = !album.allow_guest_uploads;
     try {
       await albumService.updateAlbum(album.id, { allow_guest_uploads: nextValue });
@@ -121,7 +152,7 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 bg-art-text/20 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 bg-black/60 backdrop-blur-sm"
       >
         <motion.div 
           initial={{ scale: 0.95, y: 20 }}
@@ -131,9 +162,19 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
         >
           {/* Header */}
           <div className="flex justify-between items-center p-6 md:p-8 border-b border-art-line bg-white/30 backdrop-blur-md">
-            <div className="flex gap-8 items-center">
+            <div className="flex gap-6 items-center">
               <div>
-                <h2 className="text-xl md:text-2xl font-black uppercase tracking-[0.2em] text-art-text">Vault Registry</h2>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-xl md:text-2xl font-black uppercase tracking-[0.2em] text-art-text">Vault Registry</h2>
+                  <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 ${
+                    isLocal 
+                      ? 'bg-art-accent/10 text-art-accent border-art-accent/20' 
+                      : 'bg-[#4285F4]/10 text-[#4285F4] border-[#4285F4]/20'
+                  }`}>
+                    {isLocal ? <HardDrive size={10} /> : <Cloud size={10} />}
+                    {isLocal ? 'Browser Local Storage' : 'Google Drive'}
+                  </span>
+                </div>
                 <p className="text-art-text-dim text-[11px] tracking-widest mt-1 font-bold">{albumName}</p>
               </div>
               
@@ -148,7 +189,7 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
                   onClick={() => setActiveTab('sharing')}
                   className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'sharing' ? 'bg-art-text text-art-bg shadow-lg' : 'text-art-text-dim hover:text-art-text'}`}
                 >
-                  <Share2 size={14} /> Collaboration
+                  <Share2 size={14} /> {isLocal ? 'Storage Info' : 'Collaboration'}
                 </button>
               </div>
             </div>
@@ -160,7 +201,7 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
           {/* Mobile Tabs */}
           <div className="sm:hidden flex border-b border-art-line bg-white/10">
             <button onClick={() => setActiveTab('photos')} className={`flex-1 py-4 text-[10px] font-black uppercase tracking-[0.2em] ${activeTab === 'photos' ? 'text-art-accent border-b-2 border-art-accent' : 'text-art-text-dim'}`}>Assets</button>
-            <button onClick={() => setActiveTab('sharing')} className={`flex-1 py-4 text-[10px] font-black uppercase tracking-[0.2em] ${activeTab === 'sharing' ? 'text-art-accent border-b-2 border-art-accent' : 'text-art-text-dim'}`}>Collab</button>
+            <button onClick={() => setActiveTab('sharing')} className={`flex-1 py-4 text-[10px] font-black uppercase tracking-[0.2em] ${activeTab === 'sharing' ? 'text-art-accent border-b-2 border-art-accent' : 'text-art-text-dim'}`}>{isLocal ? 'Info' : 'Collab'}</button>
           </div>
 
           {/* Content Area */}
@@ -179,6 +220,9 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
                     <>
                       <Upload className="w-8 h-8 text-art-text-dim group-hover:text-art-accent mb-3 transition-colors" />
                       <span className="text-[11px] font-black uppercase tracking-widest text-art-text-dim group-hover:text-art-accent">Add Photos</span>
+                      <span className="text-[9px] uppercase tracking-wider text-art-text-dim/50 mt-1 font-bold">
+                        {isLocal ? 'IndexedDB Local' : 'Upload to Drive'}
+                      </span>
                     </>
                   )}
                 </label>
@@ -192,22 +236,42 @@ export function SphereManageModal({ albumId, albumName, driveToken, onClose }: S
                           type="text" 
                           placeholder="Title"
                           defaultValue={photo.title}
-                          onBlur={(e) => photoService.updatePhotoMetadata(photo.id, { title: e.target.value })}
+                          onBlur={(e) => updateMetadata(photo.id, { title: e.target.value })}
                           className="w-full bg-white/80 border border-art-line rounded-xl px-3 py-1.5 text-[11px] text-art-text outline-none focus:border-art-accent transition-all shadow-sm"
                         />
                         <textarea 
                           placeholder="Description"
                           defaultValue={photo.description}
-                          onBlur={(e) => photoService.updatePhotoMetadata(photo.id, { description: e.target.value })}
+                          onBlur={(e) => updateMetadata(photo.id, { description: e.target.value })}
                           className="w-full bg-white/80 border border-art-line rounded-xl px-3 py-1.5 text-[10px] text-art-text-dim outline-none focus:border-art-accent transition-all h-16 resize-none shadow-sm"
                         />
                       </div>
                       <div className="flex justify-center">
-                        <button onClick={() => deletePhoto(photo.id, photo.image_url)} className="p-3 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white rounded-full transition-all shadow-sm"><Trash2 size={16} /></button>
+                        <button onClick={() => deletePhoto(photo.id)} className="p-3 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white rounded-full transition-all shadow-sm"><Trash2 size={16} /></button>
                       </div>
                     </div>
                   </div>
                 ))}
+              </div>
+            ) : isLocal ? (
+              <div className="max-w-xl mx-auto space-y-8 py-8 text-center">
+                <div className="p-6 bg-art-accent/10 border border-art-accent/30 rounded-[2.5rem] inline-block shadow-inner">
+                  <HardDrive size={48} className="text-art-accent mx-auto" />
+                </div>
+                <div>
+                  <h3 className="text-2xl font-black uppercase tracking-widest text-art-text">100% Local & Private</h3>
+                  <p className="text-[12px] text-art-text-dim mt-3 font-medium leading-relaxed max-w-md mx-auto">
+                    This sphere is stored locally on this machine via IndexedDB. Your photos are completely private and never uploaded to any external server or Google Drive.
+                  </p>
+                </div>
+                <div className="p-6 warm-glass rounded-2xl border border-art-line text-left space-y-2">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-art-text">Benefits of Local Storage:</p>
+                  <ul className="text-[11px] text-art-text-dim list-disc list-inside space-y-1 font-medium">
+                    <li>Zero cloud upload time — instant 3D rendering</li>
+                    <li>No Google Drive or Supabase credentials required</li>
+                    <li>Works offline without internet connection</li>
+                  </ul>
+                </div>
               </div>
             ) : (
               <div className="max-w-2xl mx-auto space-y-12 py-6">

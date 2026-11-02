@@ -10,6 +10,7 @@ export interface Album {
   drive_folder_id?: string;
   invite_code?: string;
   allow_guest_uploads?: boolean;
+  storage_type?: 'local' | 'gdrive' | 'supabase';
 }
 
 export interface Photo {
@@ -20,6 +21,7 @@ export interface Photo {
   description?: string;
   created_at?: string;
   uploaded_by?: string; // Track who uploaded the photo
+  storage_type?: 'local' | 'gdrive' | 'supabase';
 }
 
 export interface AlbumMember {

@@ -6,18 +6,22 @@ import SphereViewer from './pages/SphereViewer';
 import Auth from './pages/Auth';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ThemeProvider } from './hooks/useTheme';
+import { useKeepAlive } from './hooks/useKeepAlive';
 
-// Blocks unauthenticated access and prevents the flash of protected UI
+// Blocks unauthenticated access while allowing guest/local storage users
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth();
+  const { session, user, isGuest, loading } = useAuth();
 
   // Still loading — render nothing to avoid flash
   if (loading) return null;
 
-  return session ? <>{children}</> : <Navigate to="/auth" replace />;
+  return (session || isGuest || user) ? <>{children}</> : <Navigate to="/auth" replace />;
 }
 
 export default function App() {
+  // Automatically pings Supabase on mount and every 10 minutes in the background
+  useKeepAlive(10);
+
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'placeholder-client-id';
 
   return (
