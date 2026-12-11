@@ -1,100 +1,158 @@
 <div align="center">
-  <img src="./public/S.svg" alt="Spatial Memories Logo" width="120" />
-  
-  # Spatial Memories
-  
-  **Touch the Intangible. A futuristic, touchless 3D vault for your photo albums.**
+  <img src="./public/S.svg" alt="Memory Sphere logo" width="120" />
 
-  [![React](https://img.shields.io/badge/React-18-blue.svg)](https://reactjs.org/)
-  [![Three.js](https://img.shields.io/badge/Three.js-R3F-black.svg)](https://docs.pmnd.rs/react-three-fiber/)
-  [![MediaPipe](https://img.shields.io/badge/MediaPipe-Vision-orange.svg)](https://developers.google.com/mediapipe)
-  [![Supabase](https://img.shields.io/badge/Supabase-Backend-green.svg)](https://supabase.com/)
+  # Memory Sphere
+
+  **A spatial 3D photo vault controlled with hand gestures.**
+
+  [![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
+  [![Vite](https://img.shields.io/badge/Vite-6-646CFF.svg)](https://vite.dev/)
+  [![Three.js](https://img.shields.io/badge/Three.js-3D-black.svg)](https://threejs.org/)
+  [![MediaPipe](https://img.shields.io/badge/MediaPipe-Hand%20Tracking-orange.svg)](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
+  [![Supabase](https://img.shields.io/badge/Supabase-Optional-3FCF8E.svg)](https://supabase.com/)
 
   <p align="center">
     <a href="#features">Features</a> •
-    <a href="#interaction-paradigm">Gestures</a> •
-    <a href="#architecture">Architecture</a> •
-    <a href="#getting-started">Installation</a>
+    <a href="#hand-controls">Hand Controls</a> •
+    <a href="#getting-started">Getting Started</a> •
+    <a href="#configuration">Configuration</a>
   </p>
 </div>
 
 ---
 
-## 🌌 Overview
+## Overview
 
-**Spatial Memories** (formerly Memory Sphere) is a paradigm shift in digital archiving. It abandons traditional 2D scrolling interfaces in favor of a boundless, interactive mathematical sphere. 
+Memory Sphere turns photo collections into an interactive 3D gallery. Memories float around the viewer on a spherical canvas, with mouse, touch, and webcam-based hand controls for exploration.
 
-Using your webcam and Google's MediaPipe, you can navigate your photographic memories using pure spatial hand gestures—no mouse or keyboard required.
+The app supports fully local browser storage or Supabase-backed accounts. Only hand tracking is processed in the browser; camera frames are not uploaded by the app.
 
-## ✨ Features
+## Features
 
-- **Touchless Spatial Navigation:** Navigate the 3D space using natural hand gestures.
-- **Pinch-to-Grab Mechanics:** Advanced Apple Vision Pro style gesture resolution. 
-  - *One-Hand Pinch:* Grab and navigate the memory sphere.
-  - *Two-Hand Pinch:* Spread to zoom in, pinch to zoom out.
-- **Customizable Navigation:** Toggle instantly between "Look Mode" (First-person view) and "Drag Mode" (Touchscreen surface) to match your mental model.
-- **Vault Manager:** A frosted-glass dashboard for managing multiple isolated spheres. Features inline renaming, drag-and-drop uploads, and instant photo deletion.
-- **Cloud Synchronization:** Fully integrated with Supabase for secure, real-time cloud storage and user authentication.
-- **Premium UI/UX:** Awwwards-inspired landing page with smooth Framer Motion reveals, 3D Canvas backgrounds, and a high-performance spring-physics cursor.
-- **Privacy First:** All computer vision hand-tracking runs 100% locally in your browser via WebGL. No video is ever sent to a server.
+- **3D memory spheres** rendered with Three.js and React Three Fiber.
+- **Hand tracking** powered by MediaPipe, with support for one-hand rotation and two-hand zoom.
+- **Multiple viewing controls**, including mouse/touch dragging and gesture sensitivity settings.
+- **Browser-local albums** stored in IndexedDB, with no account or cloud configuration required.
+- **Supabase accounts and albums**, including email/password authentication and shared album membership.
+- **Google Drive integration** for creating Drive-backed spheres after OAuth authorization.
+- **Public and invite sharing** for cloud albums.
+- **Light and dark themes** with persistent browser preferences.
+- **Local photo management** for uploads, renaming, metadata updates, and deletion.
 
-## ✋ Interaction Paradigm
+## Hand Controls
 
-We built a custom gesture engine to eliminate "domino effects" (accidental interactions) commonly found in hand-tracking apps. 
+Hand tracking requires camera permission and works best in a well-lit room with a clear view of both hands.
 
-1. **Hovering (Safe Mode):** Open hands do nothing.
-2. **Rotate (1-Hand Pinch):** Pinch your right thumb and index finger together to "grab" the sphere. Move your hand to spin it.
-3. **Zoom (2-Hand Pinch):** Pinch both hands. Move them apart to zoom into a photo. 
+| Gesture | Action |
+| --- | --- |
+| Open hand | Safe idle state; no interaction |
+| Pinch with one hand | Rotate or manipulate the sphere |
+| Pinch with both hands | Scale the view—move hands apart to zoom in and together to zoom out |
 
-## 🏗️ Architecture
+The viewer also supports pointer and touch controls. Use the controls panel in the viewer to enable the camera, adjust gesture sensitivity, invert controls, or display hand-tracking landmarks.
 
-The application is built on a modern, serverless stack designed for extreme frontend performance:
+> Camera access requires a secure context. `localhost` is supported during development; deployed sites should use HTTPS.
 
-- **Frontend Framework:** Vite + React + TypeScript
-- **3D Rendering:** Three.js via React Three Fiber (`@react-three/fiber`)
-- **Computer Vision:** Google MediaPipe Hands (`@mediapipe/hands`)
-- **Backend & Auth:** Supabase (PostgreSQL, Row Level Security, S3 Storage)
-- **Styling:** TailwindCSS + Framer Motion
+## Storage Modes
 
-## 🚀 Getting Started
+| Mode | Persistence | Account required | Best for |
+| --- | --- | --- | --- |
+| Browser local | IndexedDB on the current browser/device | No | Private, device-local albums |
+| Supabase | Supabase database and Storage | Yes | Synced albums and account-based sharing |
+| Google Drive | Google Drive folder plus app album metadata | Yes | Drive-connected cloud spheres |
+
+Clearing IndexedDB or browser site data removes local spheres and photos. Cloud configuration is required for account authentication, public albums, sharing, and Drive-backed spheres.
+
+## Getting Started
 
 ### Prerequisites
-- Node.js 18+
-- A free [Supabase](https://supabase.com/) account.
+
+- Node.js 18 or newer
+- npm
+- A webcam and HTTPS or `localhost` for hand tracking
+- Optional: a Supabase project
+- Optional: Google OAuth credentials for Google Drive access
 
 ### Installation
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/rishabh777dev/memory-sphere.git
-   cd memory-sphere
-   ```
+```bash
+git clone https://github.com/rishabh777dev/memory-sphere.git
+cd memory-sphere
+npm ci
+```
 
-2. **Install Dependencies**
-   ```bash
-   npm install
-   ```
+Copy the example environment file:
 
-3. **Set up Environment Variables**
-   Create a `.env` file in the root directory and add your Supabase keys:
-   ```env
-   VITE_SUPABASE_URL=your_supabase_url
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-   ```
+```bash
+cp .env.example .env
+```
 
-4. **Initialize Database**
-   Run the provided SQL script in your Supabase SQL Editor to generate the necessary tables (`albums`, `photos`) and configure Row Level Security (RLS).
+For local-only use, no environment values are required. To enable cloud features, complete the configuration below and start the app:
 
-5. **Start Development Server**
-   ```bash
-   npm run dev
-   ```
+```bash
+npm run dev
+```
 
-## 🤝 Contributing
+Vite serves the app on `http://localhost:3000`.
 
-This is an open-source experiment in spatial computing. Contributions are highly welcome!
-Whether it's adding audio micro-interactions, optimizing the WebGL render pipeline, or improving the computer vision models, feel free to open a Pull Request.
+### Available Scripts
 
-## 📄 License
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server on port 3000 |
+| `npm run build` | Create a production build in `dist/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run the TypeScript type check |
 
-Distributed under the MIT License. See `LICENSE` for more information.
+## Configuration
+
+Create a `.env` file in the project root. Vite exposes variables beginning with `VITE_` to the browser.
+
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_or_publishable_key
+VITE_GOOGLE_CLIENT_ID=your_google_o_oauth_client_id.apps.googleusercontent.com
+```
+
+- `VITE_SUPABASE_URL` is your Supabase project URL.
+- `VITE_SUPABASE_ANON_KEY` or `VITE_SUPABASE_PUBLISHABLE_KEY` is the public client key for Supabase.
+- `VITE_GOOGLE_CLIENT_ID` enables Google OAuth for Drive-backed spheres.
+
+### Supabase setup
+
+The app uses the following Supabase resources:
+
+- `albums` table
+- `album_members` table
+- `photos` table
+- `memory-sphere-images` Storage bucket
+- Email/password authentication
+- Row Level Security appropriate for account owners and album members
+
+The app should also have public-read access only where sharing is intentionally enabled. Because this repository does not include an SQL migration, create or migrate these resources to match `src/services/supabase.ts` and `src/lib/supabase.ts`.
+
+To prevent placeholder configuration errors, restart the Vite server after changing environment variables.
+
+### Google Drive setup
+
+Google Drive is optional. Configure an OAuth 2.0 Web application in Google Cloud and add the app's origin to the authorized JavaScript origins. Set `VITE_GOOGLE_CLIENT_ID`, then connect Drive from the dashboard.
+
+## Architecture
+
+- **Frontend:** React 19, TypeScript, Vite
+- **3D:** Three.js, React Three Fiber, Drei
+- **Hand tracking:** MediaPipe Hands
+- **UI:** Tailwind CSS and Motion
+- **Authentication and cloud data:** Supabase
+- **Local data:** IndexedDB via `idb`
+- **Optional Drive storage:** Google Drive API
+
+## Contributing
+
+Contributions are welcome. For a focused change:
+
+1. Fork the repository and create a feature branch.
+2. Install dependencies with `npm ci`.
+3. Make and test the change.
+4. Run `npm run lint` and `npm run build`.
+5. Open a pull request with the behavior change and testing performed.
