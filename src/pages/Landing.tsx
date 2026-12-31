@@ -37,8 +37,8 @@ export default function Landing() {
             <a href="#sharing" className="hover:text-art-accent transition-colors">Connectivity</a>
           </div>
           <ThemeToggle />
-          <Link to="/auth" className="px-6 py-3 warm-glass rounded-full text-[12px] font-black uppercase tracking-widest text-art-text hover:text-art-accent hover:scale-105 transition-all shadow-sm">
-            Access Vault
+          <Link to="/dashboard" className="px-6 py-3 warm-glass rounded-full text-[12px] font-black uppercase tracking-widest text-art-text hover:text-art-accent hover:scale-105 transition-all shadow-sm">
+            Open Vault
           </Link>
         </div>
       </nav>
@@ -75,8 +75,8 @@ export default function Landing() {
               transition={{ duration: 1, delay: 0.5 }}
               className="mt-16 flex flex-col sm:flex-row items-center gap-8"
             >
-              <Link to="/auth" className="w-full sm:w-auto px-14 py-7 bg-art-text text-art-bg rounded-2xl text-[12px] font-black uppercase tracking-[0.3em] hover:bg-art-accent hover:text-white transition-all shadow-2xl shadow-art-text/10 flex items-center justify-center gap-4 group font-black">
-                Establish Clearance <ArrowRight size={18} className="group-hover:translate-x-3 transition-transform" />
+              <Link to="/dashboard" className="w-full sm:w-auto px-14 py-7 bg-art-text text-art-bg rounded-2xl text-[12px] font-black uppercase tracking-[0.3em] hover:bg-art-accent hover:text-white transition-all shadow-2xl shadow-art-text/10 flex items-center justify-center gap-4 group">
+                Launch Vault <ArrowRight size={18} className="group-hover:translate-x-3 transition-transform" />
               </Link>
               <div className="flex items-center gap-4 text-art-text-dim/60 font-bold">
                 <MoveDown size={20} className="animate-bounce" />
@@ -135,15 +135,15 @@ export default function Landing() {
             <div className="space-y-6">
             <div className="text-art-accent text-[13px] font-black uppercase tracking-[0.4em]">Protocol 02</div>
             <h2 className="text-6xl sm:text-9xl font-black uppercase tracking-tighter text-art-text leading-none">
-              Linked <br/>Existence.
+              Zero <br/>Backend.
             </h2>
             </div>
             <p className="text-art-text text-lg sm:text-2xl leading-relaxed max-w-2xl mx-auto font-medium">
-            Every spatial vault generates a unique, immutable link. Share your perspective with the world in a single click.
+            Your memories stay on your device via IndexedDB or inside your own Google Drive folder with a <code className="font-mono text-base sm:text-xl">sphere.json</code> manifest. No accounts, no lock-in.
             </p>
             
             <div className="flex flex-wrap justify-center gap-4 sm:gap-8 pt-10">
-            {['Public URI', 'Zero Latency', 'Privacy First', 'Cloud Sync'].map((tag) => (
+            {['Local-First', 'Zero Server', 'Privacy First', 'Drive Sync'].map((tag) => (
               <div key={tag} className="px-10 py-5 warm-glass rounded-2xl text-[12px] font-black uppercase tracking-widest text-art-text hover:text-art-accent transition-colors shadow-sm">
                 {tag}
               </div>
@@ -162,16 +162,14 @@ export default function Landing() {
                Ready to <br/>Initialize?
              </h2>
              
-             <Link to="/auth" className="inline-flex items-center gap-8 px-20 py-10 bg-art-text text-art-bg rounded-[2.5rem] text-[14px] font-black uppercase tracking-[0.4em] hover:bg-art-accent hover:text-white transition-all shadow-2xl shadow-art-text/20 group relative z-10 hover:scale-105 font-black">
-               Start Session <ArrowRight size={20} className="group-hover:translate-x-4 transition-transform" />
+             <Link to="/dashboard" className="inline-flex items-center gap-8 px-20 py-10 bg-art-text text-art-bg rounded-[2.5rem] text-[14px] font-black uppercase tracking-[0.4em] hover:bg-art-accent hover:text-white transition-all shadow-2xl shadow-art-text/20 group relative z-10 hover:scale-105">
+               Launch Vault <ArrowRight size={20} className="group-hover:translate-x-4 transition-transform" />
              </Link>
 
              <footer className="mt-32 pt-16 border-t border-art-line flex flex-col sm:flex-row justify-between items-center gap-12 opacity-60">
                 <div className="text-[12px] font-black tracking-[0.5em] uppercase text-art-text-dim">Memory Sphere v2.5.0</div>
                 <div className="flex gap-12 text-[11px] font-black uppercase tracking-widest text-art-text-dim items-center">
-                  <a href="https://github.com/rishabh777dev/memory-sphere" className="hover:text-art-accent transition-colors underline decoration-art-accent/20">Source</a>
-                  <span className="text-art-line">/</span>
-                  <a href="#" className="hover:text-art-accent transition-colors underline decoration-art-accent/20">Terms</a>
+                  <a href="https://github.com/rishabh777dev/memory-sphere" target="_blank" rel="noreferrer" className="hover:text-art-accent transition-colors underline decoration-art-accent/20">Source</a>
                 </div>
              </footer>
           </div>

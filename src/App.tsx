@@ -1,43 +1,43 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { GoogleOAuthProvider } from '@react-oauth/google';
-import Landing from './pages/Landing';
-import Dashboard from './pages/Dashboard';
-import SphereViewer from './pages/SphereViewer';
-import Auth from './pages/Auth';
-import { AuthProvider, useAuth } from './hooks/useAuth';
+import { Loader2 } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { FeedbackProvider } from './components/FeedbackProvider';
+import { DriveAuthProvider } from './hooks/useDriveAuth';
 import { ThemeProvider } from './hooks/useTheme';
-import { useKeepAlive } from './hooks/useKeepAlive';
 
-// Blocks unauthenticated access while allowing guest/local storage users
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { session, user, isGuest, loading } = useAuth();
+const Landing = lazy(() => import('./pages/Landing'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const SphereViewer = lazy(() => import('./pages/SphereViewer'));
 
-  // Still loading — render nothing to avoid flash
-  if (loading) return null;
-
-  return (session || isGuest || user) ? <>{children}</> : <Navigate to="/auth" replace />;
+function RouteLoader() {
+  return (
+    <div className="min-h-screen bg-art-bg flex items-center justify-center">
+      <Loader2 className="animate-spin text-art-accent w-10 h-10" />
+    </div>
+  );
 }
 
 export default function App() {
-  // Automatically pings Supabase on mount and every 10 minutes in the background
-  useKeepAlive(10);
-
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'placeholder-client-id';
-
   return (
-    <GoogleOAuthProvider clientId={clientId}>
+    <ErrorBoundary fullScreen>
       <ThemeProvider>
-        <AuthProvider>
-          <Router>
-            <Routes>
-              <Route path="/" element={<Landing />} />
-              <Route path="/auth" element={<Auth />} />
-              <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-              <Route path="/sphere/:id" element={<ProtectedRoute><SphereViewer /></ProtectedRoute>} />
-            </Routes>
-          </Router>
-        </AuthProvider>
+        <FeedbackProvider>
+          <DriveAuthProvider>
+            <Router>
+              <Suspense fallback={<RouteLoader />}>
+                <Routes>
+                  <Route path="/" element={<Landing />} />
+                  <Route path="/auth" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/sphere/:id" element={<SphereViewer />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </Router>
+          </DriveAuthProvider>
+        </FeedbackProvider>
       </ThemeProvider>
-    </GoogleOAuthProvider>
+    </ErrorBoundary>
   );
 }
