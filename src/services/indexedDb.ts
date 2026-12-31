@@ -1,6 +1,6 @@
 import { openDB, IDBPDatabase } from 'idb';
 import { v4 as uuidv4 } from 'uuid';
-import { Album, Photo } from './supabase';
+import type { Album, Photo } from '../types';
 
 const DB_NAME = 'MemorySphereLocalDB';
 const DB_VERSION = 1;
@@ -40,7 +40,7 @@ function getDB(): Promise<IDBPDatabase> {
   return dbPromise;
 }
 
-export const localSphereService = {
+export const indexedDbService = {
   isLocalId(id?: string): boolean {
     return Boolean(id && id.startsWith('local-'));
   },
@@ -62,24 +62,34 @@ export const localSphereService = {
 
   async getAlbums(): Promise<Album[]> {
     const db = await getDB();
-    const albums = await db.getAll('albums');
+    const albums = (await db.getAll('albums')) as LocalAlbumRecord[];
     return albums
       .map((a) => ({
-        ...a,
+        id: a.id,
+        name: a.name,
+        created_at: a.created_at,
         storage_type: 'local' as const,
+        is_public: false,
       }))
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   },
 
   async getAlbum(id: string): Promise<Album | null> {
     const db = await getDB();
-    const album = await db.get('albums', id);
-    return album ? { ...album, storage_type: 'local' as const } : null;
+    const album = (await db.get('albums', id)) as LocalAlbumRecord | undefined;
+    if (!album) return null;
+    return {
+      id: album.id,
+      name: album.name,
+      created_at: album.created_at,
+      storage_type: 'local',
+      is_public: false,
+    };
   },
 
   async updateAlbumName(id: string, name: string): Promise<void> {
     const db = await getDB();
-    const album = await db.get('albums', id);
+    const album = (await db.get('albums', id)) as LocalAlbumRecord | undefined;
     if (album) {
       album.name = name;
       await db.put('albums', album);
@@ -90,7 +100,6 @@ export const localSphereService = {
     const db = await getDB();
     await db.delete('albums', id);
 
-    // Delete all photos associated with this album
     const tx = db.transaction('photos', 'readwrite');
     const index = tx.store.index('album_id');
     let cursor = await index.openCursor(id);
@@ -104,7 +113,7 @@ export const localSphereService = {
   async savePhoto(albumId: string, file: File | Blob, title?: string): Promise<Photo> {
     const id = `photo-local-${uuidv4()}`;
     const now = new Date().toISOString();
-    const photoTitle = title || (file instanceof File ? file.name : 'Memory Photo');
+    const photoTitle = title || (file instanceof File ? file.name.replace(/\.[^.]+$/, '') : 'Memory Photo');
 
     const record: LocalPhotoRecord = {
       id,
@@ -131,7 +140,7 @@ export const localSphereService = {
     const db = await getDB();
     const tx = db.transaction('photos', 'readonly');
     const index = tx.store.index('album_id');
-    const records: LocalPhotoRecord[] = await index.getAll(albumId);
+    const records = (await index.getAll(albumId)) as LocalPhotoRecord[];
     await tx.done;
 
     return records
@@ -154,7 +163,7 @@ export const localSphereService = {
 
   async updatePhotoMetadata(id: string, updates: { title?: string; description?: string }): Promise<void> {
     const db = await getDB();
-    const record: LocalPhotoRecord | undefined = await db.get('photos', id);
+    const record = (await db.get('photos', id)) as LocalPhotoRecord | undefined;
     if (record) {
       if (updates.title !== undefined) record.title = updates.title;
       if (updates.description !== undefined) record.description = updates.description;
